@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  portfolio-app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.prod
+    ports:
+      - "80:80"
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      - portfolio-db-prod
+      - portfolio-cache-prod
+    networks:
+      - portfolio-prod-network
+    restart: unless-stopped
+
+  portfolio-db-prod:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: portfolio_prod
+      POSTGRES_USER: portfolio_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-portfolio_pass}
+    volumes:
+      - postgres_prod_data:/var/lib/postgresql/data
+    networks:
+      - portfolio-prod-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portfolio_user -d portfolio_prod"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  portfolio-cache-prod:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_prod_data:/data
+    networks:
+      - portfolio-prod-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+networks:
+  portfolio-prod-network:
+    driver: bridge
+
+volumes:
+  postgres_prod_data:
+  redis_prod_data:
